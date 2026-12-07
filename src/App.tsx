@@ -1,9 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar, Clock, Minus, Play, Plus, Search, Star, X, Zap } from 'lucide-react';
+import { Calendar, Clock, Minus, Plus, Search, Star, X, Zap } from 'lucide-react';
+
+declare global {
+  namespace JSX {
+    interface IntrinsicElements {
+      'wistia-player': React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement>, HTMLElement> & {
+        'media-id'?: string;
+        aspect?: string;
+      };
+    }
+  }
+}
 
 const CTA_LINK = 'https://calendly.com/miim-info/30min';
-const WISTIA_MEDIA_ID = '[MEDIA-ID]';
 
 const fadeInUp = {
   initial: { opacity: 0, y: 24 },
@@ -251,7 +261,6 @@ export default function App() {
   const minutes = Math.floor(secondsLeft / 60);
   const seconds = secondsLeft % 60;
   const formattedTime = `${minutes}:${seconds < 10 ? `0${seconds}` : seconds}`;
-  const hasRealWistia = Boolean(WISTIA_MEDIA_ID && !WISTIA_MEDIA_ID.includes('MEDIA-ID'));
 
   return (
     <div className="min-h-screen w-full bg-white text-[#1A1A2E] font-sans antialiased overflow-x-hidden">
@@ -298,24 +307,7 @@ export default function App() {
             transition={{ duration: 0.65, delay: 0.27, ease: [0.22, 1, 0.36, 1] }}
             className="relative w-full max-w-[960px] mx-auto rounded-[16px] md:rounded-[20px] border-[2px] md:border-[3px] border-white ring-1 ring-[#DCDFE9] shadow-[0_16px_44px_rgba(26,26,46,0.16)] md:shadow-[0_24px_64px_rgba(26,26,46,0.18)] aspect-video overflow-hidden bg-[#121222] mb-[22px] md:mb-[36px]"
           >
-            {hasRealWistia ? (
-              <div className="absolute inset-0 w-full h-full">
-                {React.createElement('wistia-player', { 'media-id': WISTIA_MEDIA_ID, videoFoam: 'true' })}
-              </div>
-            ) : (
-              <div className="absolute inset-0 w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#1A1A2E] via-[#141426] to-[#0B0B14]">
-                <div className="w-16 h-11 sm:w-20 sm:h-14 rounded-[14px] bg-[#FBBF24] shadow-[0_10px_30px_rgba(251,191,36,0.4)] flex items-center justify-center">
-                  <Play className="w-6 h-6 sm:w-7 sm:h-7 text-[#1A1A2E] fill-[#1A1A2E] ml-0.5" />
-                </div>
-                <div className="absolute bottom-0 left-0 right-0 h-8 sm:h-10 bg-gradient-to-t from-black/70 to-transparent px-4 flex items-center gap-3">
-                  <span className="text-[11px] font-mono text-white/80">0:00</span>
-                  <div className="flex-1 h-1 rounded-full bg-white/20 overflow-hidden">
-                    <div className="w-1/4 h-full bg-[#FBBF24] rounded-full" />
-                  </div>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-white/60">VSL</span>
-                </div>
-              </div>
-            )}
+            <wistia-player media-id="u61roarl1u" aspect="1.7777777777777777"></wistia-player>
           </motion.div>
 
           <motion.div
