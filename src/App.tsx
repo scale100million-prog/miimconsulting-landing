@@ -307,7 +307,7 @@ export default function App() {
             transition={{ duration: 0.65, delay: 0.27, ease: [0.22, 1, 0.36, 1] }}
             className="relative w-full max-w-[960px] mx-auto rounded-[16px] md:rounded-[20px] border-[2px] md:border-[3px] border-white ring-1 ring-[#DCDFE9] shadow-[0_16px_44px_rgba(26,26,46,0.16)] md:shadow-[0_24px_64px_rgba(26,26,46,0.18)] aspect-video overflow-hidden bg-[#121222] mb-[22px] md:mb-[36px]"
           >
-            <wistia-player media-id="u61roarl1u" aspect="1.7777777777777777"></wistia-player>
+            <wistia-player media-id="jbu6iwojsn" aspect="1.7777777777777777"></wistia-player>
           </motion.div>
 
           <motion.div
