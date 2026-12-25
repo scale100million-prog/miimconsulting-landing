@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Calendar, Clock, Minus, Plus, Search, Star, X, Zap } from 'lucide-react';
+import LeadFormModal, { type LeadFormValues, type UtmParams } from './components/LeadFormModal';
 
 declare global {
   namespace JSX {
@@ -22,22 +23,28 @@ const fadeInUp = {
   transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] as const },
 };
 
-function CtaButton({ children, darkBg = false }: { children: React.ReactNode; darkBg?: boolean }) {
+function CtaButton({
+  children,
+  darkBg = false,
+  onClick,
+}: {
+  children: React.ReactNode;
+  darkBg?: boolean;
+  onClick: () => void;
+}) {
   return (
     <div
       className={`inline-flex p-[4px] rounded-full shadow-[0_10px_28px_rgba(251,191,36,0.28)] ${
         darkBg ? 'bg-white/10 border border-white/20' : 'bg-white/90 border border-[#E2E4F0]'
       }`}
     >
-      <a
-        href={CTA_LINK}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={() => (window as any).fbq('track', 'Lead')}
+      <button
+        type="button"
+        onClick={onClick}
         className="inline-flex items-center justify-center bg-[#FBBF24] text-[#1A1A2E] font-bold text-[14px] md:text-[16px] rounded-full px-8 py-[12px] md:px-[50px] md:py-[17px] shadow-[0_10px_28px_rgba(251,191,36,0.45),0_4px_12px_rgba(0,0,0,0.12)] hover:shadow-[0_14px_34px_rgba(251,191,36,0.55),0_6px_16px_rgba(0,0,0,0.16)] transition-all duration-200 hover:scale-[1.02] cursor-pointer text-center"
       >
         {children}
-      </a>
+      </button>
     </div>
   );
 }
@@ -250,6 +257,28 @@ export default function App() {
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [secondsLeft, setSecondsLeft] = useState<number>(10 * 60);
   const [modal, setModal] = useState<{ title: string; src: string | null } | null>(null);
+  const [isLeadModalOpen, setIsLeadModalOpen] = useState(false);
+  const [leadFormValues, setLeadFormValues] = useState<LeadFormValues>({
+    name: '',
+    countryCode: '+91',
+    phoneNumber: '',
+    email: '',
+    adSpend: '',
+  });
+  const [utms, setUtms] = useState<UtmParams>({
+    utm_source: '',
+    utm_campaign: '',
+    utm_content: '',
+  });
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setUtms({
+      utm_source: params.get('utm_source') ?? '',
+      utm_campaign: params.get('utm_campaign') ?? '',
+      utm_content: params.get('utm_content') ?? '',
+    });
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -316,7 +345,7 @@ export default function App() {
             transition={{ duration: 0.65, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
             className="w-full flex justify-center"
           >
-            <CtaButton>Book Your Growth Audit</CtaButton>
+            <CtaButton onClick={() => setIsLeadModalOpen(true)}>Book Your Growth Audit</CtaButton>
           </motion.div>
         </div>
       </section>
@@ -400,7 +429,7 @@ export default function App() {
           </div>
 
           <motion.div {...fadeInUp} className="w-full flex justify-center mt-8 md:mt-[44px]">
-            <CtaButton>Book Your Growth Audit</CtaButton>
+            <CtaButton onClick={() => setIsLeadModalOpen(true)}>Book Your Growth Audit</CtaButton>
           </motion.div>
         </div>
       </section>
@@ -452,7 +481,7 @@ export default function App() {
           </motion.p>
 
           <motion.div {...fadeInUp} className="w-full flex justify-center mt-8 md:mt-[44px]">
-            <CtaButton darkBg>Book Your Growth Audit</CtaButton>
+            <CtaButton darkBg onClick={() => setIsLeadModalOpen(true)}>Book Your Growth Audit</CtaButton>
           </motion.div>
         </div>
       </section>
@@ -490,7 +519,7 @@ export default function App() {
 
       <section className="w-full bg-white px-5 md:px-[48px] pt-[56px] pb-[108px] md:pt-[80px] md:pb-[126px]">
         <motion.div {...fadeInUp} className="w-full flex justify-center items-center">
-          <CtaButton>Book Your Growth Audit</CtaButton>
+          <CtaButton onClick={() => setIsLeadModalOpen(true)}>Book Your Growth Audit</CtaButton>
         </motion.div>
       </section>
 
@@ -508,6 +537,15 @@ export default function App() {
         </div>
       )}
 
+      <LeadFormModal
+        isOpen={isLeadModalOpen}
+        onClose={() => setIsLeadModalOpen(false)}
+        values={leadFormValues}
+        onChange={setLeadFormValues}
+        utms={utms}
+        calendlyBaseUrl={CTA_LINK}
+      />
+
       <footer className="fixed bottom-0 left-0 right-0 z-50 h-[76px] sm:h-[92px] bg-white/[0.97] backdrop-blur-[16px] border-t-2 border-[#DCDFE9] shadow-[0_-4px_24px_rgba(0,0,0,0.08)] px-4 sm:px-[44px] flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
           <div className="w-[42px] h-[42px] sm:w-[52px] sm:h-[52px] rounded-full bg-[#4F46E5]/15 flex items-center justify-center shrink-0">
@@ -522,15 +560,13 @@ export default function App() {
           </div>
         </div>
 
-        <a
-          href={CTA_LINK}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => (window as any).fbq('track', 'Lead')}
+        <button
+          type="button"
+          onClick={() => setIsLeadModalOpen(true)}
           className="px-4 sm:px-[48px] py-[10px] sm:py-[16px] text-[13px] sm:text-[16px] font-bold bg-[#FBBF24] text-[#1A1A2E] rounded-full shadow-[0_8px_24px_rgba(251,191,36,0.42),0_4px_12px_rgba(0,0,0,0.12)] hover:shadow-[0_12px_30px_rgba(251,191,36,0.55),0_6px_16px_rgba(0,0,0,0.16)] transition-all duration-200 hover:scale-[1.03] whitespace-nowrap shrink-0 cursor-pointer"
         >
           Book Your Growth Audit
-        </a>
+        </button>
       </footer>
     </div>
   );
