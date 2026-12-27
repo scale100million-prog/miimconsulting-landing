@@ -263,6 +263,7 @@ export default function App() {
     countryCode: '+91',
     phoneNumber: '',
     email: '',
+    store: '',
     adSpend: '',
   });
   const [utms, setUtms] = useState<UtmParams>({

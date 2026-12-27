@@ -13,6 +13,7 @@ export interface LeadFormValues {
   countryCode: string;
   phoneNumber: string;
   email: string;
+  store: string;
   adSpend: string;
 }
 
@@ -31,7 +32,7 @@ interface LeadFormModalProps {
   calendlyBaseUrl: string;
 }
 
-type FieldErrors = Partial<Record<'name' | 'phone' | 'email' | 'adSpend', string>>;
+type FieldErrors = Partial<Record<'name' | 'phone' | 'email' | 'store' | 'adSpend', string>>;
 
 const APPS_SCRIPT_URL =
   'https://script.google.com/macros/s/AKfycbzj_5GUrJulx93Yz0NXnWdb3hsg3Zf8yl0uJ7TpeYyFbiiPRaUCreskphi931kiDH4B/exec';
@@ -43,6 +44,33 @@ const AD_SPEND_OPTIONS = [
   'Above ₹10 Lakh',
 ];
 
+const BLOCKED_DOMAINS = [
+  'instagram.com',
+  'facebook.com',
+  'fb.com',
+  'wa.me',
+  'whatsapp.com',
+  'youtube.com',
+  'youtu.be',
+  'linkedin.com',
+  'twitter.com',
+  'x.com',
+  't.me',
+  'linktr.ee',
+  'google.com',
+  'gmail.com',
+  'yahoo.com',
+  'amazon.in',
+  'amazon.com',
+  'flipkart.com',
+  'meesho.com',
+  'indiamart.com',
+  'justdial.com',
+  'example.com',
+  'test.com',
+];
+
+const DNS_CHECK_TIMEOUT_MS = 3000;
 const REQUEST_TIMEOUT_MS = 8000;
 const LEAD_REDIRECT_DELAY_MS = 300;
 
@@ -52,9 +80,141 @@ function normalizeCountryCode(raw: string): string {
   return trimmed.startsWith('+') ? trimmed : `+${trimmed}`;
 }
 
+function validateWebsiteUrl(raw: string): {
+  error?: string;
+  cleanedUrl: string;
+  hostname: string;
+} {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return {
+      error: 'Please enter your website URL.',
+      cleanedUrl: '',
+      hostname: '',
+    };
+  }
+
+  const invalidResult = {
+    error: 'Enter a valid website, like yourbrand.com',
+    cleanedUrl: '',
+    hostname: '',
+  };
+
+  if (/\s/.test(trimmed) || trimmed.includes('@')) {
+    return invalidResult;
+  }
+
+  const hasHttpProtocol = /^https?:\/\//i.test(trimmed);
+  const hasOtherScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed);
+  const candidate = hasHttpProtocol
+    ? trimmed
+    : hasOtherScheme
+      ? trimmed
+      : `https://${trimmed}`;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return invalidResult;
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return invalidResult;
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  if (
+    !hostname ||
+    !hostname.includes('.') ||
+    hostname.startsWith('.') ||
+    hostname.endsWith('.') ||
+    hostname.includes('..') ||
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname.startsWith('[') ||
+    hostname.includes(':') ||
+    /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) ||
+    /^[\d.]+$/.test(hostname)
+  ) {
+    return invalidResult;
+  }
+
+  const labels = hostname.split('.');
+  const allLabelsValid = labels.every(
+    (label) =>
+      label.length > 0 &&
+      label.length <= 63 &&
+      /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label)
+  );
+  if (!allLabelsValid) {
+    return invalidResult;
+  }
+
+  const tld = labels[labels.length - 1] ?? '';
+  const validTld =
+    /^[a-z]{2,}$/i.test(tld) || /^xn--[a-z0-9-]*[a-z0-9]$/i.test(tld);
+  if (!validTld) {
+    return invalidResult;
+  }
+
+  const isBlocked = BLOCKED_DOMAINS.some(
+    (domain) => hostname === domain || hostname.endsWith(`.${domain}`)
+  );
+  if (isBlocked) {
+    return {
+      error: 'Please enter your own website, not a social media or marketplace link.',
+      cleanedUrl: '',
+      hostname: '',
+    };
+  }
+
+  const portPart = parsed.port ? `:${parsed.port}` : '';
+  const pathPart =
+    parsed.pathname === '/' && !parsed.search && !parsed.hash
+      ? ''
+      : parsed.pathname;
+
+  return {
+    cleanedUrl: `${parsed.protocol}//${hostname}${portPart}${pathPart}${parsed.search}${parsed.hash}`,
+    hostname,
+  };
+}
+
+async function checkDomainExists(hostname: string): Promise<boolean> {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => {
+    controller.abort();
+  }, DNS_CHECK_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(
+      `https://dns.google/resolve?name=${encodeURIComponent(hostname)}&type=A`,
+      { signal: controller.signal }
+    );
+    if (!response.ok) return true;
+    const data: unknown = await response.json();
+    if (
+      typeof data === 'object' &&
+      data !== null &&
+      'Status' in data &&
+      (data as { Status?: unknown }).Status === 3
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return true;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
 function validateForm(values: LeadFormValues): {
   errors: FieldErrors;
   formattedPhone: string;
+  cleanedStoreUrl: string;
+  storeHostname: string;
 } {
   const errors: FieldErrors = {};
 
@@ -84,6 +244,11 @@ function validateForm(values: LeadFormValues): {
     errors.email = 'Enter a valid email address.';
   }
 
+  const websiteCheck = validateWebsiteUrl(values.store);
+  if (websiteCheck.error) {
+    errors.store = websiteCheck.error;
+  }
+
   if (!AD_SPEND_OPTIONS.includes(values.adSpend)) {
     errors.adSpend = 'Please select your monthly ad spend.';
   }
@@ -91,6 +256,8 @@ function validateForm(values: LeadFormValues): {
   return {
     errors,
     formattedPhone: `${normalizedCode}${phoneDigits}`,
+    cleanedStoreUrl: websiteCheck.cleanedUrl,
+    storeHostname: websiteCheck.hostname,
   };
 }
 
@@ -121,6 +288,7 @@ export default function LeadFormModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const leadFiredRef = useRef(false);
+  const websiteInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -155,15 +323,34 @@ export default function LeadFormModal({
   const handleSubmit = async () => {
     if (submittingRef.current) return;
 
-    const { errors: validationErrors, formattedPhone } = validateForm(values);
+    const {
+      errors: validationErrors,
+      formattedPhone,
+      cleanedStoreUrl,
+      storeHostname,
+    } = validateForm(values);
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
+      if (validationErrors.store) {
+        websiteInputRef.current?.focus();
+      }
       return;
     }
 
     setErrors({});
     submittingRef.current = true;
     setIsSubmitting(true);
+
+    const domainExists = await checkDomainExists(storeHostname);
+    if (!domainExists) {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+      setErrors({
+        store: "We couldn't find this website. Please check the spelling.",
+      });
+      websiteInputRef.current?.focus();
+      return;
+    }
 
     const trimmedName = values.name.trim();
     const trimmedEmail = values.email.trim();
@@ -190,6 +377,7 @@ export default function LeadFormModal({
           name: trimmedName,
           phone: formattedPhone,
           email: trimmedEmail,
+          store: cleanedStoreUrl,
           adSpend: values.adSpend,
           utm_source: utms.utm_source,
           utm_campaign: utms.utm_campaign,
@@ -386,6 +574,37 @@ export default function LeadFormModal({
                 {errors.email && (
                   <p className="text-[12.5px] font-medium text-red-600 mt-1">
                     {errors.email}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="lead-store"
+                  className="block text-[13px] font-bold text-[#1A1A2E] mb-1.5"
+                >
+                  Website URL
+                </label>
+                <input
+                  ref={websiteInputRef}
+                  id="lead-store"
+                  type="text"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoComplete="url"
+                  placeholder="yourbrand.com"
+                  value={values.store}
+                  onChange={(e) =>
+                    updateField('store', e.target.value, 'store')
+                  }
+                  onKeyDown={handleInputKeyDown}
+                  className={`${inputBaseClass} ${getBorderClass(Boolean(errors.store))}`}
+                />
+                {errors.store && (
+                  <p className="text-[12.5px] font-medium text-red-600 mt-1">
+                    {errors.store}
                   </p>
                 )}
               </div>
