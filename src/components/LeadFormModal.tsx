@@ -71,8 +71,40 @@ const BLOCKED_DOMAINS = [
 ];
 
 const DNS_CHECK_TIMEOUT_MS = 3000;
-const REQUEST_TIMEOUT_MS = 8000;
-const LEAD_REDIRECT_DELAY_MS = 300;
+// Max time to wait for the Google Sheet save before redirecting.
+// The save keeps running in the background (keepalive) after this.
+const SHEET_SAVE_MAX_WAIT_MS = 1500;
+// Minimum time between firing the Meta Lead event and redirecting,
+// so the pixel request has time to leave the browser.
+const LEAD_MIN_DELAY_MS = 800;
+
+function generateEventId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // fall through to fallback
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function readCookie(name: string): string {
+  const match = document.cookie.match(
+    new RegExp(`(?:^|;\\s*)${name.replace(/[.$?*|{}()[\]\\/+^]/g, '\\$&')}=([^;]*)`)
+  );
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
+function getMetaClickIds(): { fbp: string; fbc: string } {
+  const fbp = readCookie('_fbp');
+  let fbc = readCookie('_fbc');
+  if (!fbc) {
+    const fbclid = new URLSearchParams(window.location.search).get('fbclid');
+    if (fbclid) fbc = `fb.1.${Date.now()}.${fbclid}`;
+  }
+  return { fbp, fbc };
+}
 
 function normalizeCountryCode(raw: string): string {
   const trimmed = raw.trim().replace(/\s+/g, '');
@@ -361,55 +393,61 @@ export default function LeadFormModal({
       utms
     );
 
-    let isSuccess = false;
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => {
-      controller.abort();
-    }, REQUEST_TIMEOUT_MS);
-
-    try {
-      const response = await fetch(APPS_SCRIPT_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'text/plain;charset=utf-8',
-        },
-        body: JSON.stringify({
-          name: trimmedName,
-          phone: formattedPhone,
-          email: trimmedEmail,
-          store: cleanedStoreUrl,
-          adSpend: values.adSpend,
-          utm_source: utms.utm_source,
-          utm_campaign: utms.utm_campaign,
-          utm_content: utms.utm_content,
-        }),
-        signal: controller.signal,
-      });
-
-      if (response.ok) {
-        const data: unknown = await response.json();
-        if (
-          typeof data === 'object' &&
-          data !== null &&
-          'ok' in data &&
-          (data as { ok?: unknown }).ok === true
-        ) {
-          isSuccess = true;
+    // 1. Fire the Meta Lead event immediately — it no longer depends on
+    //    the Google Sheet response (Apps Script is often slower than the
+    //    old 8s timeout, which made Meta miss real leads).
+    const eventId = generateEventId();
+    const leadFiredAt = Date.now();
+    if (!leadFiredRef.current) {
+      leadFiredRef.current = true;
+      try {
+        if (typeof window.fbq === 'function') {
+          window.fbq(
+            'track',
+            'Lead',
+            { content_name: 'MIIM Lead Form', ad_spend: values.adSpend },
+            { eventID: eventId }
+          );
         }
+      } catch {
+        // never let tracking break the form
       }
-    } catch {
-      isSuccess = false;
-    } finally {
-      window.clearTimeout(timeoutId);
     }
 
-    if (isSuccess) {
-      if (!leadFiredRef.current && typeof window.fbq === 'function') {
-        leadFiredRef.current = true;
-        window.fbq('track', 'Lead');
-      }
+    // 2. Save to the Google Sheet in the background.
+    const { fbp, fbc } = getMetaClickIds();
+    const sheetSave = fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+      },
+      body: JSON.stringify({
+        name: trimmedName,
+        phone: formattedPhone,
+        email: trimmedEmail,
+        store: cleanedStoreUrl,
+        adSpend: values.adSpend,
+        utm_source: utms.utm_source,
+        utm_campaign: utms.utm_campaign,
+        utm_content: utms.utm_content,
+        event_id: eventId,
+        fbp,
+        fbc,
+        page_url: window.location.href,
+      }),
+      keepalive: true,
+    }).catch(() => undefined);
+
+    // 3. Wait for the save to finish or the max wait, whichever is first,
+    //    and make sure the pixel request has had time to send.
+    await Promise.race([
+      sheetSave,
+      new Promise((resolve) => window.setTimeout(resolve, SHEET_SAVE_MAX_WAIT_MS)),
+    ]);
+    const elapsed = Date.now() - leadFiredAt;
+    if (elapsed < LEAD_MIN_DELAY_MS) {
       await new Promise((resolve) =>
-        window.setTimeout(resolve, LEAD_REDIRECT_DELAY_MS)
+        window.setTimeout(resolve, LEAD_MIN_DELAY_MS - elapsed)
       );
     }
 
