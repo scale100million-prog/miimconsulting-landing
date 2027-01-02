@@ -224,11 +224,10 @@ export default function LeadFormModal({
         },
         body: JSON.stringify({
           name: trimmedName,
-          phone: formattedPhone,
+          whatsapp: formattedPhone,
           email: trimmedEmail,
+          salesChannel: values.salesChannel,
           adSpend: values.adSpend,
-          sales_channel: values.salesChannel,
-          monthly_ad_spend: values.adSpend,
           qualified: isQualified,
           utm_source: utms.utm_source,
           utm_campaign: utms.utm_campaign,

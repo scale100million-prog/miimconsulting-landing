@@ -307,7 +307,8 @@ export default function App() {
           >
             <Star className="hidden md:block w-3.5 h-3.5 text-[#4F46E5] fill-[#4F46E5] shrink-0" />
             <span className="text-[11.5px] sm:text-[13px] font-semibold text-[#4A4B65] text-center leading-[1.35]">
-              For D2C Brands Whose Meta and Google Ads Are Stuck and Won&apos;t Scale.
+              For D2C Brands Doing{' '}
+              <span className="whitespace-nowrap">₹1L+/Month</span> in Revenue
             </span>
           </motion.div>
 
@@ -317,8 +318,11 @@ export default function App() {
             transition={{ duration: 0.65, delay: 0.11, ease: [0.22, 1, 0.36, 1] }}
             className="max-w-[330px] sm:max-w-[680px] md:max-w-[1100px] mx-auto text-center font-extrabold text-[21px] sm:text-[44px] md:text-[72px] lg:text-[76px] leading-[1.28] md:leading-[1.05] tracking-[-0.015em] md:tracking-[-0.025em] mb-[14px] md:mb-[24px]"
           >
-            <span className="text-[#1A1A2E]">Scale Your D2C Brand on Meta and Google Ads </span>
-            <span className="text-[#4F46E5]">Without Raising Your CPC or Dropping Your ROAS.</span>
+            <span className="text-[#1A1A2E]">Boost Your </span>
+            <span className="text-[#4F46E5]">D2C ROAS</span>
+            <br className="sm:hidden" />
+            <span className="hidden sm:inline"> </span>
+            <span className="text-[#1A1A2E]">With Proven Meta &amp; Google Ads</span>
           </motion.h1>
 
           <motion.p
@@ -327,8 +331,7 @@ export default function App() {
             transition={{ duration: 0.65, delay: 0.19, ease: [0.22, 1, 0.36, 1] }}
             className="max-w-[335px] sm:max-w-[600px] md:max-w-[680px] mx-auto text-center text-[13px] sm:text-[16px] md:text-[19px] text-[#4A4B65] leading-[1.65] md:leading-[1.75] mb-[24px] md:mb-[48px]"
           >
-            With CAR™ system, we fix your tracking, product pages, and creatives, then scale Meta and Google Ads as one system without ROAS dropping.{' '}
-            <strong className="text-[#4F46E5] font-bold">Proven across 36+ brands, ₹10Cr+ Generated.</strong>
+            Scale your monthly revenue profitably—without raising your CPC, hurting your margins, or guessing at ad&nbsp;creatives.
           </motion.p>
 
           <motion.div
